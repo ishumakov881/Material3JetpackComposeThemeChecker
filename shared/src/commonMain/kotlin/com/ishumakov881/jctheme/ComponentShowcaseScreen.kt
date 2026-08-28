@@ -43,6 +43,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -55,6 +56,7 @@ import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -62,7 +64,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -73,6 +77,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -85,6 +90,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -92,6 +98,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -118,6 +125,8 @@ fun ComponentShowcaseScreen(
     modifier: Modifier = Modifier,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    var inspectedSpec by remember { mutableStateOf<ComponentStyleSpec?>(null) }
+    val onInspect: (ComponentStyleSpec) -> Unit = { inspectedSpec = it }
     var checked by remember { mutableStateOf(true) }
     var switched by remember { mutableStateOf(true) }
     var selectedOption by remember { mutableStateOf("A") }
@@ -212,13 +221,26 @@ fun ComponentShowcaseScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
+            Text(
+                "Tap static UI or long-press interactive controls to inspect Material defaults (containerColor, contentColor, …).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        item {
             ShowcaseSection("ColorScheme tokens") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     resolvedColors.forEach { token ->
-                        ColorSwatch(label = token.label, color = token.color)
+                        InspectableComponent(
+                            spec = { extractColorSchemeTokenSpec(token.label, token.color) },
+                            onInspect = onInspect,
+                        ) {
+                            ColorSwatch(label = token.label, color = token.color)
+                        }
                     }
                 }
             }
@@ -227,11 +249,26 @@ fun ComponentShowcaseScreen(
         item {
             ShowcaseSection("Typography") {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("displayLarge", style = MaterialTheme.typography.displayLarge)
-                    Text("headlineMedium", style = MaterialTheme.typography.headlineMedium)
-                    Text("titleLarge", style = MaterialTheme.typography.titleLarge)
-                    Text("bodyLarge", style = MaterialTheme.typography.bodyLarge)
-                    Text("labelMedium", style = MaterialTheme.typography.labelMedium)
+                    InspectableComponent(
+                        spec = { extractTypographySpec("displayLarge", MaterialTheme.typography.displayLarge) },
+                        onInspect = onInspect,
+                    ) { Text("displayLarge", style = MaterialTheme.typography.displayLarge) }
+                    InspectableComponent(
+                        spec = { extractTypographySpec("headlineMedium", MaterialTheme.typography.headlineMedium) },
+                        onInspect = onInspect,
+                    ) { Text("headlineMedium", style = MaterialTheme.typography.headlineMedium) }
+                    InspectableComponent(
+                        spec = { extractTypographySpec("titleLarge", MaterialTheme.typography.titleLarge) },
+                        onInspect = onInspect,
+                    ) { Text("titleLarge", style = MaterialTheme.typography.titleLarge) }
+                    InspectableComponent(
+                        spec = { extractTypographySpec("bodyLarge", MaterialTheme.typography.bodyLarge) },
+                        onInspect = onInspect,
+                    ) { Text("bodyLarge", style = MaterialTheme.typography.bodyLarge) }
+                    InspectableComponent(
+                        spec = { extractTypographySpec("labelMedium", MaterialTheme.typography.labelMedium) },
+                        onInspect = onInspect,
+                    ) { Text("labelMedium", style = MaterialTheme.typography.labelMedium) }
                 }
             }
         }
@@ -242,11 +279,31 @@ fun ComponentShowcaseScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(onClick = {}) { Text("Filled") }
-                    FilledTonalButton(onClick = {}) { Text("Tonal") }
-                    OutlinedButton(onClick = {}) { Text("Outlined") }
-                    TextButton(onClick = {}) { Text("Text") }
-                    ElevatedButton(onClick = {}) { Text("Elevated") }
+                    InspectableComponent(
+                        spec = { extractButtonColorsSpec("Filled", ButtonDefaults.buttonColors(), "ButtonDefaults.buttonColors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { Button(onClick = {}) { Text("Filled") } }
+                    InspectableComponent(
+                        spec = { extractButtonColorsSpec("FilledTonal", ButtonDefaults.filledTonalButtonColors(), "ButtonDefaults.filledTonalButtonColors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { FilledTonalButton(onClick = {}) { Text("Tonal") } }
+                    InspectableComponent(
+                        spec = { extractButtonColorsSpec("Outlined", ButtonDefaults.outlinedButtonColors(), "ButtonDefaults.outlinedButtonColors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { OutlinedButton(onClick = {}) { Text("Outlined") } }
+                    InspectableComponent(
+                        spec = { extractButtonColorsSpec("Text", ButtonDefaults.textButtonColors(), "ButtonDefaults.textButtonColors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { TextButton(onClick = {}) { Text("Text") } }
+                    InspectableComponent(
+                        spec = { extractButtonColorsSpec("Elevated", ButtonDefaults.elevatedButtonColors(), "ButtonDefaults.elevatedButtonColors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { ElevatedButton(onClick = {}) { Text("Elevated") } }
                 }
             }
         }
@@ -258,36 +315,84 @@ fun ComponentShowcaseScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FloatingActionButton(onClick = {}) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractFabSpec("FloatingActionButton") },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            FloatingActionButton(onClick = {}) {
+                                Icon(Icons.Filled.Add, contentDescription = null)
+                            }
                         }
-                        SmallFloatingActionButton(onClick = {}) {
-                            Icon(Icons.Filled.Star, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractFabSpec("SmallFloatingActionButton", elevation = 3.dp) },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            SmallFloatingActionButton(onClick = {}) {
+                                Icon(Icons.Filled.Star, contentDescription = null)
+                            }
                         }
-                        LargeFloatingActionButton(onClick = {}) {
-                            Icon(Icons.Filled.Favorite, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractFabSpec("LargeFloatingActionButton", elevation = 8.dp) },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            LargeFloatingActionButton(onClick = {}) {
+                                Icon(Icons.Filled.Favorite, contentDescription = null)
+                            }
                         }
                     }
-                    ExtendedFloatingActionButton(onClick = {}) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Extended FAB")
+                    InspectableComponent(
+                        spec = { extractFabSpec("ExtendedFloatingActionButton") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        ExtendedFloatingActionButton(onClick = {}) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Extended FAB")
+                        }
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        IconButton(onClick = {}) {
-                            Icon(Icons.Filled.Settings, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractIconButtonColorsSpec("IconButton", IconButtonDefaults.iconButtonColors(), "IconButtonDefaults.iconButtonColors()") },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            IconButton(onClick = {}) {
+                                Icon(Icons.Filled.Settings, contentDescription = null)
+                            }
                         }
-                        FilledIconButton(onClick = {}) {
-                            Icon(Icons.Filled.Check, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractIconButtonColorsSpec("FilledIconButton", IconButtonDefaults.filledIconButtonColors(), "IconButtonDefaults.filledIconButtonColors()") },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            FilledIconButton(onClick = {}) {
+                                Icon(Icons.Filled.Check, contentDescription = null)
+                            }
                         }
-                        FilledTonalIconButton(onClick = {}) {
-                            Icon(Icons.Filled.Search, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractIconButtonColorsSpec("FilledTonalIconButton", IconButtonDefaults.filledTonalIconButtonColors(), "IconButtonDefaults.filledTonalIconButtonColors()") },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            FilledTonalIconButton(onClick = {}) {
+                                Icon(Icons.Filled.Search, contentDescription = null)
+                            }
                         }
-                        OutlinedIconButton(onClick = {}) {
-                            Icon(Icons.Filled.Person, contentDescription = null)
+                        InspectableComponent(
+                            spec = { extractIconButtonColorsSpec("OutlinedIconButton", IconButtonDefaults.outlinedIconButtonColors(), "IconButtonDefaults.outlinedIconButtonColors()") },
+                            onInspect = onInspect,
+                            interactive = true,
+                        ) {
+                            OutlinedIconButton(onClick = {}) {
+                                Icon(Icons.Filled.Person, contentDescription = null)
+                            }
                         }
                     }
                 }
@@ -296,75 +401,175 @@ fun ComponentShowcaseScreen(
 
         item {
             ShowcaseSection("Chips") {
+                val scheme = MaterialTheme.colorScheme
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text("Assist") },
-                        leadingIcon = {
-                            Icon(Icons.Filled.Star, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
+                    InspectableComponent(
+                        spec = {
+                            extractChipStyleSpec(
+                                "AssistChip",
+                                "AssistChipDefaults.assistChipColors()",
+                                "containerColor" to scheme.surfaceContainerLow,
+                                "labelColor" to scheme.onSurfaceVariant,
+                            )
                         },
-                    )
-                    ElevatedAssistChip(onClick = {}, label = { Text("Elevated") })
-                    FilterChip(
-                        selected = filterSelected,
-                        onClick = { filterSelected = !filterSelected },
-                        label = { Text("Filter") },
-                        leadingIcon = if (filterSelected) {
-                            { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) }
-                        } else {
-                            null
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        AssistChip(
+                            onClick = {},
+                            label = { Text("Assist") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Star, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
+                            },
+                        )
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractChipStyleSpec(
+                                "ElevatedAssistChip",
+                                "AssistChipDefaults.elevatedAssistChipColors()",
+                                "containerColor" to scheme.surfaceContainerLow,
+                                "labelColor" to scheme.onSurfaceVariant,
+                                "shadow" to scheme.surfaceTint,
+                            )
                         },
-                    )
-                    ElevatedFilterChip(
-                        selected = false,
-                        onClick = {},
-                        label = { Text("Elev. filter") },
-                    )
-                    InputChip(
-                        selected = inputChipSelected,
-                        onClick = { inputChipSelected = !inputChipSelected },
-                        label = { Text("Input") },
-                        trailingIcon = if (inputChipSelected) {
-                            { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) }
-                        } else {
-                            null
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { ElevatedAssistChip(onClick = {}, label = { Text("Elevated") }) }
+                    InspectableComponent(
+                        spec = {
+                            extractChipStyleSpec(
+                                "FilterChip",
+                                "FilterChipDefaults.filterChipColors()",
+                                "containerColor (selected=$filterSelected)" to if (filterSelected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+                                "labelColor (selected=$filterSelected)" to if (filterSelected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                            )
                         },
-                    )
-                    SuggestionChip(onClick = {}, label = { Text("Suggestion") })
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        FilterChip(
+                            selected = filterSelected,
+                            onClick = { filterSelected = !filterSelected },
+                            label = { Text("Filter") },
+                            leadingIcon = if (filterSelected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractChipStyleSpec(
+                                "ElevatedFilterChip",
+                                "FilterChipDefaults.elevatedFilterChipColors()",
+                                "containerColor" to scheme.surfaceContainerLow,
+                                "labelColor" to scheme.onSurfaceVariant,
+                            )
+                        },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        ElevatedFilterChip(selected = false, onClick = {}, label = { Text("Elev. filter") })
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractChipStyleSpec(
+                                "InputChip",
+                                "InputChipDefaults.inputChipColors()",
+                                "containerColor (selected=$inputChipSelected)" to if (inputChipSelected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+                                "labelColor (selected=$inputChipSelected)" to if (inputChipSelected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                            )
+                        },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        InputChip(
+                            selected = inputChipSelected,
+                            onClick = { inputChipSelected = !inputChipSelected },
+                            label = { Text("Input") },
+                            trailingIcon = if (inputChipSelected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractChipStyleSpec(
+                                "SuggestionChip",
+                                "SuggestionChipDefaults.suggestionChipColors()",
+                                "containerColor" to scheme.surfaceContainerLow,
+                                "labelColor" to scheme.onSurfaceVariant,
+                            )
+                        },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) { SuggestionChip(onClick = {}, label = { Text("Suggestion") }) }
                 }
             }
         }
 
         item {
             ShowcaseSection("Cards & Surfaces") {
+                val filledCardColors = CardDefaults.cardColors()
+                val elevatedCardColors = CardDefaults.elevatedCardColors()
+                val outlinedCardColors = CardDefaults.outlinedCardColors()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Card(colors = CardDefaults.cardColors()) {
-                        ListItem(
-                            headlineContent = { Text("Filled Card") },
-                            supportingContent = { Text("Uses surface / onSurface") },
-                        )
-                    }
-                    ElevatedCard {
-                        ListItem(
-                            headlineContent = { Text("Elevated Card") },
-                            supportingContent = { Text("Elevation + surface tint") },
-                        )
-                    }
-                    OutlinedCard {
-                        ListItem(
-                            headlineContent = { Text("Outlined Card") },
-                            supportingContent = { Text("Uses outline color") },
-                        )
-                    }
-                    Surface(
-                        tonalElevation = 3.dp,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth(),
+                    InspectableComponent(
+                        spec = { extractCardColorsSpec("Filled Card", filledCardColors) },
+                        onInspect = onInspect,
                     ) {
-                        Text("Surface tonalElevation = 3.dp", modifier = Modifier.padding(16.dp))
+                        Card(colors = filledCardColors) {
+                            ListItem(
+                                headlineContent = { Text("Filled Card") },
+                                supportingContent = { Text("Uses surface / onSurface") },
+                            )
+                        }
+                    }
+                    InspectableComponent(
+                        spec = { extractCardColorsSpec("Elevated Card", elevatedCardColors, "CardDefaults.elevatedCardColors()") },
+                        onInspect = onInspect,
+                    ) {
+                        ElevatedCard(colors = elevatedCardColors) {
+                            ListItem(
+                                headlineContent = { Text("Elevated Card") },
+                                supportingContent = { Text("Elevation + surface tint") },
+                            )
+                        }
+                    }
+                    InspectableComponent(
+                        spec = { extractCardColorsSpec("Outlined Card", outlinedCardColors, "CardDefaults.outlinedCardColors()") },
+                        onInspect = onInspect,
+                    ) {
+                        OutlinedCard(colors = outlinedCardColors) {
+                            ListItem(
+                                headlineContent = { Text("Outlined Card") },
+                                supportingContent = { Text("Uses outline color") },
+                            )
+                        }
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractSurfaceSpec(
+                                label = "Surface tonalElevation=3.dp",
+                                tonalElevation = 3.dp,
+                            )
+                        },
+                        onInspect = onInspect,
+                    ) {
+                        Surface(
+                            tonalElevation = 3.dp,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Surface tonalElevation = 3.dp", modifier = Modifier.padding(16.dp))
+                        }
                     }
                 }
             }
@@ -373,18 +578,30 @@ fun ComponentShowcaseScreen(
         item {
             ShowcaseSection("Text fields") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextField(
-                        value = textFieldValue,
-                        onValueChange = { textFieldValue = it },
-                        label = { Text("TextField") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = outlinedValue,
-                        onValueChange = { outlinedValue = it },
-                        label = { Text("OutlinedTextField") },
-                        singleLine = true,
-                    )
+                    InspectableComponent(
+                        spec = { extractTextFieldColorsSpec("TextField", TextFieldDefaults.colors(), "TextFieldDefaults.colors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        TextField(
+                            value = textFieldValue,
+                            onValueChange = { textFieldValue = it },
+                            label = { Text("TextField") },
+                            singleLine = true,
+                        )
+                    }
+                    InspectableComponent(
+                        spec = { extractTextFieldColorsSpec("OutlinedTextField", OutlinedTextFieldDefaults.colors(), "OutlinedTextFieldDefaults.colors()") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        OutlinedTextField(
+                            value = outlinedValue,
+                            onValueChange = { outlinedValue = it },
+                            label = { Text("OutlinedTextField") },
+                            singleLine = true,
+                        )
+                    }
                 }
             }
         }
@@ -392,32 +609,50 @@ fun ComponentShowcaseScreen(
         item {
             ShowcaseSection("Selection controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = checked, onCheckedChange = { checked = it })
-                        Text("Checkbox", modifier = Modifier.padding(start = 8.dp))
+                    InspectableComponent(
+                        spec = { extractCheckboxColorsSpec("Checkbox") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = { checked = it })
+                            Text("Checkbox", modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = switched, onCheckedChange = { switched = it })
-                        Text("Switch", modifier = Modifier.padding(start = 8.dp))
+                    InspectableComponent(
+                        spec = { extractSwitchColorsSpec("Switch") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = switched, onCheckedChange = { switched = it })
+                            Text("Switch", modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
-                    Column(Modifier.selectableGroup()) {
-                        listOf("A", "B", "C").forEach { option ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .selectable(
+                    InspectableComponent(
+                        spec = { extractRadioButtonColorsSpec("RadioButton") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        Column(Modifier.selectableGroup()) {
+                            listOf("A", "B", "C").forEach { option ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .selectable(
+                                            selected = selectedOption == option,
+                                            onClick = { selectedOption = option },
+                                            role = Role.RadioButton,
+                                        )
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
                                         selected = selectedOption == option,
-                                        onClick = { selectedOption = option },
-                                        role = Role.RadioButton,
+                                        onClick = null,
                                     )
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = selectedOption == option,
-                                    onClick = null,
-                                )
-                                Text(option, modifier = Modifier.padding(start = 8.dp))
+                                    Text(option, modifier = Modifier.padding(start = 8.dp))
+                                }
                             }
                         }
                     }
@@ -431,51 +666,110 @@ fun ComponentShowcaseScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ProgressSubsectionLabel("Slider")
                     Text("Continuous: ${"%.0f".format(sliderValue * 100)}%")
-                    Slider(value = sliderValue, onValueChange = { sliderValue = it })
+                    InspectableComponent(
+                        spec = { extractSliderDefaultsSpec("Slider") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        Slider(value = sliderValue, onValueChange = { sliderValue = it })
+                    }
                     Text("With steps (10): ${"%.0f".format(sliderStepsValue * 100)}%")
-                    Slider(
-                        value = sliderStepsValue,
-                        onValueChange = { sliderStepsValue = it },
-                        steps = 9,
-                        valueRange = 0f..1f,
-                    )
+                    InspectableComponent(
+                        spec = { extractSliderDefaultsSpec("Slider (steps)") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        Slider(
+                            value = sliderStepsValue,
+                            onValueChange = { sliderStepsValue = it },
+                            steps = 9,
+                            valueRange = 0f..1f,
+                        )
+                    }
                     Text("Range: ${"%.0f".format(rangeValues.start * 100)}–${"%.0f".format(rangeValues.endInclusive * 100)}%")
-                    RangeSlider(
-                        value = rangeValues,
-                        onValueChange = { rangeValues = it },
-                        valueRange = 0f..1f,
-                    )
+                    InspectableComponent(
+                        spec = { extractSliderDefaultsSpec("RangeSlider") },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        RangeSlider(
+                            value = rangeValues,
+                            onValueChange = { rangeValues = it },
+                            valueRange = 0f..1f,
+                        )
+                    }
                     Text("Disabled")
-                    Slider(value = 0.3f, onValueChange = {}, enabled = false)
+                    InspectableComponent(
+                        spec = { extractSliderDefaultsSpec("Slider (disabled)", enabled = false) },
+                        onInspect = onInspect,
+                        interactive = true,
+                    ) {
+                        Slider(value = 0.3f, onValueChange = {}, enabled = false)
+                    }
 
                     HorizontalDivider(color = scheme.outlineVariant)
 
                     ProgressSubsectionLabel("LinearProgressIndicator")
-                    LinearProgressIndicator(
-                        progress = { sliderValue },
-                        modifier = Modifier.fillMaxWidth(),
-                        strokeCap = StrokeCap.Round,
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = scheme.secondary,
-                        trackColor = scheme.secondaryContainer,
-                        strokeCap = StrokeCap.Butt,
-                    )
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = scheme.tertiary,
-                        trackColor = scheme.tertiaryContainer,
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp),
-                        strokeCap = StrokeCap.Round,
-                        drawStopIndicator = {},
-                    )
+                    InspectableComponent(
+                        spec = { extractLinearProgressSpec("Linear (default)", color = scheme.primary, trackColor = scheme.surfaceVariant) },
+                        onInspect = onInspect,
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { sliderValue },
+                            modifier = Modifier.fillMaxWidth(),
+                            strokeCap = StrokeCap.Round,
+                        )
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractLinearProgressSpec(
+                                "Linear (secondary)",
+                                color = scheme.secondary,
+                                trackColor = scheme.secondaryContainer,
+                                strokeCap = StrokeCap.Butt,
+                                defaultsSource = "custom secondary / secondaryContainer",
+                            )
+                        },
+                        onInspect = onInspect,
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = scheme.secondary,
+                            trackColor = scheme.secondaryContainer,
+                            strokeCap = StrokeCap.Butt,
+                        )
+                    }
+                    InspectableComponent(
+                        spec = {
+                            extractLinearProgressSpec(
+                                "Linear (indeterminate tertiary)",
+                                color = scheme.tertiary,
+                                trackColor = scheme.tertiaryContainer,
+                                defaultsSource = "custom tertiary / tertiaryContainer",
+                            )
+                        },
+                        onInspect = onInspect,
+                    ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = scheme.tertiary,
+                            trackColor = scheme.tertiaryContainer,
+                        )
+                    }
+                    InspectableComponent(
+                        spec = { extractLinearProgressSpec("Linear (thick)", strokeCap = StrokeCap.Round) },
+                        onInspect = onInspect,
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp),
+                            strokeCap = StrokeCap.Round,
+                            drawStopIndicator = {},
+                        )
+                    }
 
                     HorizontalDivider(color = scheme.outlineVariant)
 
@@ -484,33 +778,78 @@ fun ComponentShowcaseScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        CircularProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 4.dp,
-                        )
-                        CircularProgressIndicator(
-                            progress = { sliderValue },
-                            modifier = Modifier.size(56.dp),
-                            color = scheme.secondary,
-                            trackColor = scheme.secondaryContainer,
-                            strokeWidth = 6.dp,
-                            strokeCap = StrokeCap.Round,
-                        )
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(40.dp),
-                            color = scheme.tertiary,
-                            trackColor = scheme.tertiaryContainer,
-                            strokeWidth = 3.dp,
-                        )
-                        CircularProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.size(72.dp),
-                            color = scheme.primary,
-                            trackColor = scheme.surfaceVariant,
-                            strokeWidth = 8.dp,
-                            strokeCap = StrokeCap.Round,
-                        )
+                        InspectableComponent(
+                            spec = { extractCircularProgressSpec("Circular default", color = scheme.primary, trackColor = scheme.surfaceVariant) },
+                            onInspect = onInspect,
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.size(48.dp),
+                                strokeWidth = 4.dp,
+                            )
+                        }
+                        InspectableComponent(
+                            spec = {
+                                extractCircularProgressSpec(
+                                    "Circular secondary",
+                                    color = scheme.secondary,
+                                    trackColor = scheme.secondaryContainer,
+                                    strokeWidth = 6.dp,
+                                    strokeCap = StrokeCap.Round,
+                                    defaultsSource = "custom secondary / secondaryContainer",
+                                )
+                            },
+                            onInspect = onInspect,
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { sliderValue },
+                                modifier = Modifier.size(56.dp),
+                                color = scheme.secondary,
+                                trackColor = scheme.secondaryContainer,
+                                strokeWidth = 6.dp,
+                                strokeCap = StrokeCap.Round,
+                            )
+                        }
+                        InspectableComponent(
+                            spec = {
+                                extractCircularProgressSpec(
+                                    "Circular indeterminate tertiary",
+                                    color = scheme.tertiary,
+                                    trackColor = scheme.tertiaryContainer,
+                                    strokeWidth = 3.dp,
+                                    defaultsSource = "custom tertiary / tertiaryContainer",
+                                )
+                            },
+                            onInspect = onInspect,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(40.dp),
+                                color = scheme.tertiary,
+                                trackColor = scheme.tertiaryContainer,
+                                strokeWidth = 3.dp,
+                            )
+                        }
+                        InspectableComponent(
+                            spec = {
+                                extractCircularProgressSpec(
+                                    "Circular large primary",
+                                    color = scheme.primary,
+                                    trackColor = scheme.surfaceVariant,
+                                    strokeWidth = 8.dp,
+                                    strokeCap = StrokeCap.Round,
+                                )
+                            },
+                            onInspect = onInspect,
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.size(72.dp),
+                                color = scheme.primary,
+                                trackColor = scheme.surfaceVariant,
+                                strokeWidth = 8.dp,
+                                strokeCap = StrokeCap.Round,
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = scheme.outlineVariant)
@@ -521,7 +860,12 @@ fun ComponentShowcaseScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            ThreeDotsLoadingIndicator(dotColor = scheme.primary)
+                            InspectableComponent(
+                                spec = { extractCustomLoaderSpec("3 dots bounce", scheme.primary, "InfiniteTransition animation") },
+                                onInspect = onInspect,
+                            ) {
+                                ThreeDotsLoadingIndicator(dotColor = scheme.primary)
+                            }
                             Text("3 dots bounce", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -546,25 +890,46 @@ fun ComponentShowcaseScreen(
 
         item {
             ShowcaseSection("Badge") {
-                BadgedBox(
-                    badge = { Badge { Text("3") } },
+                InspectableComponent(
+                    spec = {
+                        ComponentStyleSpec(
+                            componentType = "Badge",
+                            label = "BadgedBox + Badge",
+                            defaultsSource = "BadgeDefaults.containerColor / BadgeDefaults.contentColor",
+                            properties = listOf(
+                                ComponentStyleProperty("containerColor", formatColorHex(MaterialTheme.colorScheme.error)),
+                                ComponentStyleProperty("contentColor", formatColorHex(MaterialTheme.colorScheme.onError)),
+                            ),
+                        )
+                    },
+                    onInspect = onInspect,
                 ) {
-                    Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(32.dp))
+                    BadgedBox(
+                        badge = { Badge { Text("3") } },
+                    ) {
+                        Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(32.dp))
+                    }
                 }
             }
         }
 
         item {
             ShowcaseSection("NavigationBar") {
-                NavigationBar {
-                    val items = listOf("Home" to Icons.Filled.Home, "Profile" to Icons.Filled.Person, "Settings" to Icons.Filled.Settings)
-                    items.forEachIndexed { index, (label, icon) ->
-                        NavigationBarItem(
-                            selected = navIndex == index,
-                            onClick = { navIndex = index },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
-                        )
+                InspectableComponent(
+                    spec = { extractNavigationBarSpec() },
+                    onInspect = onInspect,
+                    interactive = true,
+                ) {
+                    NavigationBar {
+                        val items = listOf("Home" to Icons.Filled.Home, "Profile" to Icons.Filled.Person, "Settings" to Icons.Filled.Settings)
+                        items.forEachIndexed { index, (label, icon) ->
+                            NavigationBarItem(
+                                selected = navIndex == index,
+                                onClick = { navIndex = index },
+                                icon = { Icon(icon, contentDescription = label) },
+                                label = { Text(label) },
+                            )
+                        }
                     }
                 }
             }
@@ -683,6 +1048,13 @@ fun ComponentShowcaseScreen(
         }
 
         item { Spacer(Modifier.height(24.dp)) }
+    }
+
+    if (inspectedSpec != null) {
+        ComponentStyleInspectorDialog(
+            spec = inspectedSpec,
+            onDismiss = { inspectedSpec = null },
+        )
     }
 
     if (showDialog) {
