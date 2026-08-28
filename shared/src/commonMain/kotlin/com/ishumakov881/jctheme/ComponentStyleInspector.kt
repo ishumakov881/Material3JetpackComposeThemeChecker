@@ -13,6 +13,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +26,7 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +34,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.takeOrElse
@@ -49,6 +54,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 
 data class ComponentStyleProperty(
     val name: String,
@@ -60,7 +66,11 @@ data class ComponentStyleSpec(
     val label: String,
     val properties: List<ComponentStyleProperty>,
     val defaultsSource: String? = null,
+    val codeSnippet: String? = null,
 )
+
+fun ComponentStyleSpec.resolvedCodeSnippet(): String =
+    codeSnippet?.trim() ?: inferCodeSnippet(componentType, label, defaultsSource, properties)
 
 fun ComponentStyleSpec.toClipboardText(): String = buildString {
     appendLine("$componentType — $label")
@@ -69,7 +79,259 @@ fun ComponentStyleSpec.toClipboardText(): String = buildString {
     properties.forEach { property ->
         appendLine("${property.name} = ${property.value}")
     }
+    val snippet = resolvedCodeSnippet()
+    if (snippet.isNotBlank()) {
+        appendLine()
+        appendLine("Code example:")
+        appendLine(snippet)
+    }
 }.trimEnd()
+
+private fun propertyValue(properties: List<ComponentStyleProperty>, name: String): String? =
+    properties.firstOrNull { it.name == name }?.value
+
+private fun inferCodeSnippet(
+    componentType: String,
+    label: String,
+    defaultsSource: String?,
+    properties: List<ComponentStyleProperty>,
+): String {
+    val defaultsExpr = defaultsSource
+        ?.substringBefore(" ·")
+        ?.substringBefore(" —")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+
+    return when (componentType) {
+        "ColorScheme" -> """
+            val scheme = MaterialTheme.colorScheme
+            
+            Surface(color = scheme.$label) {
+                Text(
+                    text = "Content",
+                    color = scheme.onSurface,
+                )
+            }
+        """.trimIndent()
+
+        "Typography" -> """
+            Text(
+                text = "Sample text",
+                style = MaterialTheme.typography.$label,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        """.trimIndent()
+
+        "Shape" -> """
+            Surface(
+                shape = MaterialTheme.shapes.$label,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Text("Content", modifier = Modifier.padding(16.dp))
+            }
+        """.trimIndent()
+
+        "Elevation" -> {
+            val shadow = propertyValue(properties, "shadowElevation")?.substringBefore(" ") ?: "0"
+            val tonal = propertyValue(properties, "tonalElevation")?.substringBefore(" ") ?: shadow
+            """
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                shadowElevation = ${shadow}.dp,
+                tonalElevation = ${tonal}.dp,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Text("Elevated surface", modifier = Modifier.padding(16.dp))
+            }
+            """.trimIndent()
+        }
+
+        "Card elevation" -> {
+            val composable = when {
+                label.contains("Elevated", ignoreCase = true) -> "ElevatedCard"
+                label.contains("Outlined", ignoreCase = true) -> "OutlinedCard"
+                else -> "Card"
+            }
+            val elevationExpr = when {
+                label.contains("Elevated", ignoreCase = true) ->
+                    "CardDefaults.elevatedCardElevation()"
+                label.contains("Outlined", ignoreCase = true) ->
+                    "CardDefaults.outlinedCardElevation()"
+                else -> "CardDefaults.cardElevation()"
+            }
+            """
+            $composable(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = $elevationExpr,
+            ) {
+                Text("Card content", modifier = Modifier.padding(16.dp))
+            }
+            """.trimIndent()
+        }
+
+        "Card" -> {
+            val composable = when {
+                label.contains("Elevated", ignoreCase = true) -> "ElevatedCard"
+                label.contains("Outlined", ignoreCase = true) -> "OutlinedCard"
+                else -> "Card"
+            }
+            val colorsExpr = when {
+                label.contains("Elevated", ignoreCase = true) -> "CardDefaults.elevatedCardColors()"
+                label.contains("Outlined", ignoreCase = true) -> "CardDefaults.outlinedCardColors()"
+                else -> defaultsExpr ?: "CardDefaults.cardColors()"
+            }
+            """
+            $composable(
+                colors = $colorsExpr,
+            ) {
+                Text("Card content", modifier = Modifier.padding(16.dp))
+            }
+            """.trimIndent()
+        }
+
+        "Button" -> {
+            val colorsExpr = defaultsExpr ?: "ButtonDefaults.buttonColors()"
+            val composable = when {
+                label.contains("FilledTonal", ignoreCase = true) || label.contains("Tonal", ignoreCase = true) ->
+                    "FilledTonalButton"
+                label.equals("Outlined", ignoreCase = true) -> "OutlinedButton"
+                label.equals("Text", ignoreCase = true) -> "TextButton"
+                label.equals("Elevated", ignoreCase = true) -> "ElevatedButton"
+                else -> "Button"
+            }
+            """
+            $composable(
+                onClick = { },
+                colors = $colorsExpr,
+            ) {
+                Text("$label")
+            }
+            """.trimIndent()
+        }
+
+        "Surface" -> {
+            val tonal = propertyValue(properties, "tonalElevation")?.substringBefore(" ") ?: "0"
+            val shadow = propertyValue(properties, "shadowElevation")?.substringBefore(" ") ?: "0"
+            """
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = ${tonal}.dp,
+                shadowElevation = ${shadow}.dp,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text("$label", modifier = Modifier.padding(16.dp))
+            }
+            """.trimIndent()
+        }
+
+        "FloatingActionButton" -> """
+            FloatingActionButton(
+                onClick = { },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+            }
+        """.trimIndent()
+
+        "IconButton" -> {
+            val colorsExpr = defaultsExpr ?: "IconButtonDefaults.iconButtonColors()"
+            """
+            IconButton(
+                onClick = { },
+                colors = $colorsExpr,
+            ) {
+                Icon(Icons.Filled.Favorite, contentDescription = null)
+            }
+            """.trimIndent()
+        }
+
+        "Chip" -> """
+            AssistChip(
+                onClick = { },
+                label = { Text("$label") },
+                colors = AssistChipDefaults.assistChipColors(),
+            )
+        """.trimIndent()
+
+        "TextField" -> {
+            val colorsExpr = defaultsExpr ?: "TextFieldDefaults.colors()"
+            """
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("$label") },
+                colors = $colorsExpr,
+            )
+            """.trimIndent()
+        }
+
+        "Checkbox" -> """
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { checked = it },
+                colors = CheckboxDefaults.colors(),
+            )
+        """.trimIndent()
+
+        "Switch" -> """
+            Switch(
+                checked = enabled,
+                onCheckedChange = { enabled = it },
+                colors = SwitchDefaults.colors(),
+            )
+        """.trimIndent()
+
+        "RadioButton" -> """
+            RadioButton(
+                selected = selected,
+                onClick = { selected = true },
+                colors = RadioButtonDefaults.colors(),
+            )
+        """.trimIndent()
+
+        "Slider" -> """
+            Slider(
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                colors = SliderDefaults.colors(),
+            )
+        """.trimIndent()
+
+        "LinearProgressIndicator" -> """
+            LinearProgressIndicator(
+                progress = { progress },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        """.trimIndent()
+
+        "CircularProgressIndicator" -> """
+            CircularProgressIndicator(
+                progress = { progress },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        """.trimIndent()
+
+        "NavigationBar" -> """
+            NavigationBar {
+                NavigationBarItem(
+                    selected = true,
+                    onClick = { },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                    label = { Text("Home") },
+                )
+            }
+        """.trimIndent()
+
+        "Interaction state", "Theme lab" -> defaultsExpr ?: "// $label"
+
+        else -> defaultsExpr?.let { "// $it\n// $label" } ?: "// $componentType — $label"
+    }
+}
 
 fun formatColorHex(color: Color): String {
     if (color.isUnspecified) return "Unspecified"
@@ -157,8 +419,219 @@ fun ColorScheme.colorForTokenLabel(label: String): Color = when (label) {
     else -> surface
 }
 
+/** Все семантические токены Material3 [ColorScheme] для первой вкладки. */
+object ColorSchemeTokenCatalog {
+    val allLabels: List<String> = listOf(
+        "primary",
+        "onPrimary",
+        "primaryContainer",
+        "onPrimaryContainer",
+        "secondary",
+        "onSecondary",
+        "secondaryContainer",
+        "onSecondaryContainer",
+        "tertiary",
+        "onTertiary",
+        "tertiaryContainer",
+        "onTertiaryContainer",
+        "error",
+        "onError",
+        "errorContainer",
+        "onErrorContainer",
+        "background",
+        "onBackground",
+        "surface",
+        "onSurface",
+        "surfaceVariant",
+        "onSurfaceVariant",
+        "surfaceContainerLowest",
+        "surfaceContainerLow",
+        "surfaceContainer",
+        "surfaceContainerHigh",
+        "surfaceContainerHighest",
+        "outline",
+        "outlineVariant",
+        "inverseSurface",
+        "inverseOnSurface",
+        "inversePrimary",
+        "scrim",
+    )
+
+    fun material3UsageHints(token: String): List<String> = when (token) {
+        "primary" -> listOf(
+            "Button (Filled) — containerColor",
+            "Slider / RangeSlider — thumbColor, activeTrackColor",
+            "LinearProgressIndicator / CircularProgressIndicator — color",
+            "Checkbox (checked) — checkmark, box",
+            "Switch (checked) — track",
+            "RadioButton (selected) — selectedColor",
+            "TabRow — indicator",
+            "NavigationBar — selected icon tint",
+            "TextField / OutlinedTextField — cursorColor",
+            "Badge — containerColor (default)",
+        )
+        "onPrimary" -> listOf(
+            "Button (Filled) — contentColor (текст, иконка)",
+            "Slider — activeTickColor (при steps)",
+            "ProgressIndicator — контент поверх primary (редко)",
+            "Badge — contentColor на primary фоне",
+        )
+        "primaryContainer" -> listOf(
+            "FloatingActionButton — containerColor (по умолчанию)",
+            "Button (FilledTonal) — containerColor",
+            "AssistChip / ElevatedAssistChip — containerColor",
+            "TopAppBar (часто) — containerColor",
+        )
+        "onPrimaryContainer" -> listOf(
+            "FloatingActionButton — contentColor",
+            "Button (FilledTonal) — contentColor",
+            "AssistChip — labelColor, leading/trailing icon",
+            "TopAppBar — titleContentColor, actionIconContentColor",
+        )
+        "secondary" -> listOf(
+            "Button (Outlined) — contentColor, border (через outline)",
+            "FilterChip (selected) — иногда secondary роли",
+            "SegmentedButton — selected label/icon",
+        )
+        "onSecondary" -> listOf(
+            "Button (Outlined) — contentColor",
+            "Контент на secondary-акцентных поверхностях",
+        )
+        "secondaryContainer" -> listOf(
+            "FilterChip / InputChip (selected) — containerColor",
+            "SuggestionChip (selected) — containerColor",
+            "SegmentedButton (active segment) — containerColor",
+        )
+        "onSecondaryContainer" -> listOf(
+            "FilterChip / InputChip (selected) — labelColor, иконки",
+            "SegmentedButton (active) — contentColor",
+        )
+        "tertiary" -> listOf(
+            "Декоративные акценты, реже основные CTA",
+            "Icon tint в tertiary-контексте (badges, chips)",
+        )
+        "onTertiary" -> listOf(
+            "Текст и иконки на tertiary-фоне",
+        )
+        "tertiaryContainer" -> listOf(
+            "Tonal surfaces с tertiary-оттенком",
+            "Elevated tonal chips / вторичные плашки",
+        )
+        "onTertiaryContainer" -> listOf(
+            "Контент на tertiaryContainer",
+        )
+        "error" -> listOf(
+            "OutlinedTextField (error) — indicatorColor",
+            "Checkbox / Switch — error state (если задано)",
+            "Иконки ошибок, destructive TextButton",
+            "Supporting text в error-состоянии",
+        )
+        "onError" -> listOf(
+            "Текст/иконка на сплошном error-фоне",
+            "Snackbar (error variant) — contentColor",
+        )
+        "errorContainer" -> listOf(
+            "Alert / баннер ошибки — containerColor",
+            "Snackbar (error) — containerColor",
+            "Inline validation block — фон",
+        )
+        "onErrorContainer" -> listOf(
+            "Alert / баннер ошибки — заголовок, body text",
+            "Snackbar (error) — message color",
+        )
+        "background" -> listOf(
+            "Корень приложения / legacy window background",
+            "Scaffold (если не переопределён surface)",
+        )
+        "onBackground" -> listOf(
+            "Текст на background (legacy, часто = onSurface)",
+        )
+        "surface" -> listOf(
+            "Surface — color (базовая плоскость)",
+            "OutlinedCard — containerColor",
+            "ElevatedCard — containerColor + elevation tint",
+            "NavigationBar — containerColor (default)",
+            "SearchBar — containerColor",
+        )
+        "onSurface" -> listOf(
+            "Typography default — color текста",
+            "Surface — contentColor",
+            "ListItem — headline, supporting text",
+            "NavigationBar — unselected icon tint",
+            "IconButton — contentColor (default)",
+        )
+        "surfaceVariant" -> listOf(
+            "Slider — inactiveTrackColor",
+            "ProgressIndicator — trackColor",
+            "FilledCard (disabled) — disabledContainerColor composite",
+            "TextField — unfocusedContainerColor (filled variant)",
+            "Switch (unchecked) — track",
+        )
+        "onSurfaceVariant" -> listOf(
+            "Supporting / hint text (ListItem, Card)",
+            "TextField — placeholder, label (unfocused)",
+            "OutlinedTextField — supporting text",
+            "Checkbox / Radio (unselected) — border, icon",
+            "NavigationBar — secondary label tone",
+        )
+        "surfaceContainerLowest" -> listOf(
+            "Фон экрана / canvas под всем контентом",
+            "Scaffold background в expressive M3",
+            "Нижний слой вложенности surfaceContainer*",
+        )
+        "surfaceContainerLow" -> listOf(
+            "Секция / группа карточек — containerColor",
+            "AssistChip / SuggestionChip — containerColor (default)",
+            "InputChip (unselected) — containerColor",
+        )
+        "surfaceContainer" -> listOf(
+            "Card (custom) — containerColor",
+            "Стандартная карточка среднего уровня вложенности",
+            "List groups на одном elevation-уровне",
+        )
+        "surfaceContainerHigh" -> listOf(
+            "Elevated surfaces — приподнятые блоки",
+            "AlertDialog — containerColor (часто)",
+            "Menu / dropdown panel",
+        )
+        "surfaceContainerHighest" -> listOf(
+            "Card (Filled) — containerColor (CardDefaults.cardColors)",
+            "Верхний слой вложенности, акцентные блоки",
+        )
+        "outline" -> listOf(
+            "OutlinedButton — border Color",
+            "OutlinedTextField — unfocusedIndicatorColor",
+            "OutlinedCard — border (через outlineVariant чаще)",
+            "Divider (альтернатива)",
+        )
+        "outlineVariant" -> listOf(
+            "OutlinedCard — border (OutlinedCardDefaults)",
+            "TextField — disabledIndicatorColor",
+            "Subtle borders, ColorSwatch border в showcase",
+            "HorizontalDivider (subtle)",
+        )
+        "inverseSurface" -> listOf(
+            "Snackbar — containerColor",
+            "Tooltip / inverse surface blocks",
+        )
+        "inverseOnSurface" -> listOf(
+            "Snackbar — contentColor (текст, action)",
+        )
+        "inversePrimary" -> listOf(
+            "Snackbar action / link на inverseSurface",
+        )
+        "scrim" -> listOf(
+            "ModalBottomSheet — scrim за sheet",
+            "AlertDialog / Dialog — затемнение фона",
+            "ModalDrawer — overlay",
+            "SearchBar expanded — dimmed backdrop",
+        )
+        else -> emptyList()
+    }
+}
+
 @Composable
-private fun colorProperty(
+fun colorProperty(
     name: String,
     color: Color,
     inheritedFromTheme: Boolean = false,
@@ -202,7 +675,7 @@ enum class CardColorVariant {
 }
 
 @Composable
-private fun plainProperty(name: String, value: String): ComponentStyleProperty =
+fun plainProperty(name: String, value: String): ComponentStyleProperty =
     ComponentStyleProperty(name, value)
 
 @Composable
@@ -491,13 +964,23 @@ fun extractColorSchemeTokenSpec(label: String): ComponentStyleSpec {
     } else {
         "$label (${formatColorHex(color)})"
     }
+    val usageLines = ColorSchemeTokenCatalog.material3UsageHints(label)
+    val properties = buildList {
+        add(ComponentStyleProperty("color", value))
+        if (usageLines.isNotEmpty()) {
+            add(
+                ComponentStyleProperty(
+                    "Material3 usage",
+                    usageLines.joinToString("\n") { "• $it" },
+                ),
+            )
+        }
+    }
     return ComponentStyleSpec(
         componentType = "ColorScheme",
         label = label,
         defaultsSource = "MaterialTheme.colorScheme.$label",
-        properties = listOf(
-            ComponentStyleProperty("color", value),
-        ),
+        properties = properties,
     )
 }
 
@@ -515,6 +998,168 @@ fun extractTypographySpec(label: String, style: TextStyle): ComponentStyleSpec =
     ),
 )
 
+/** M3 corner-family tokens from [MaterialTheme.shapes]. */
+object ShapeTokenCatalog {
+    val allLabels = listOf(
+        "extraSmall",
+        "small",
+        "medium",
+        "large",
+        "extraLarge",
+    )
+
+    fun Shapes.shapeForLabel(label: String): Shape = when (label) {
+        "extraSmall" -> extraSmall
+        "small" -> small
+        "medium" -> medium
+        "large" -> large
+        "extraLarge" -> extraLarge
+        else -> medium
+    }
+
+    fun material3UsageHints(token: String): List<String> = when (token) {
+        "extraSmall" -> listOf(
+            "TextField / OutlinedTextField — shape",
+            "FilterChip, InputChip — shape",
+            "Menu item, tooltip — мелкие контейнеры",
+        )
+        "small" -> listOf(
+            "Button — shape (default)",
+            "SuggestionChip — shape",
+            "Badge, small Surface blocks",
+        )
+        "medium" -> listOf(
+            "Card (Filled / Elevated / Outlined) — shape",
+            "AlertDialog — shape",
+            "SearchBar — shape",
+            "NavigationBar segments",
+        )
+        "large" -> listOf(
+            "FloatingActionButton — shape",
+            "Extended FAB — shape",
+            "Large cards, modal sheets (часто)",
+        )
+        "extraLarge" -> listOf(
+            "BottomSheet (top corners) — large/extraLarge family",
+            "Full-width dialog, hero cards",
+        )
+        else -> emptyList()
+    }
+}
+
+/** Material3 elevation token steps (ElevationTokens Level0…Level5). */
+object MaterialElevationCatalog {
+    data class Level(val label: String, val dp: Dp, val hint: String)
+
+    val levels = listOf(
+        Level("Level 0", 0.dp, "Filled Card, flat Surface, page background"),
+        Level("Level 1", 1.dp, "Elevated Card (rest), SearchBar, AssistChip"),
+        Level("Level 2", 3.dp, "FAB (rest), Card hover, FilterChip hover"),
+        Level("Level 3", 6.dp, "FAB pressed/focus, ElevatedCard dragged"),
+        Level("Level 4", 8.dp, "Large FAB, Dialog elevation family"),
+        Level("Level 5", 12.dp, "Top app bar scrolled / highest emphasis"),
+    )
+}
+
+private fun describeCornerSize(corner: CornerSize): String = corner.toString()
+
+fun describeShapeGeometry(shape: Shape): String {
+    if (shape !is RoundedCornerShape) return shape::class.simpleName ?: "Shape"
+    return listOf(
+        "topStart=${describeCornerSize(shape.topStart)}",
+        "topEnd=${describeCornerSize(shape.topEnd)}",
+        "bottomEnd=${describeCornerSize(shape.bottomEnd)}",
+        "bottomStart=${describeCornerSize(shape.bottomStart)}",
+    ).joinToString(", ")
+}
+
+@Composable
+fun extractShapeTokenSpec(label: String, shape: Shape): ComponentStyleSpec {
+    val usageLines = ShapeTokenCatalog.material3UsageHints(label)
+    val properties = buildList {
+        add(plainProperty("corners", describeShapeGeometry(shape)))
+        if (usageLines.isNotEmpty()) {
+            add(
+                ComponentStyleProperty(
+                    "Material3 usage",
+                    usageLines.joinToString("\n") { "• $it" },
+                ),
+            )
+        }
+    }
+    return ComponentStyleSpec(
+        componentType = "Shape",
+        label = label,
+        defaultsSource = "MaterialTheme.shapes.$label",
+        properties = properties,
+    )
+}
+
+@Composable
+fun extractElevationSpec(
+    label: String,
+    shadowElevation: Dp,
+    tonalElevation: Dp,
+    shapeLabel: String = "medium",
+    defaultsSource: String = "Surface shadowElevation / tonalElevation",
+    extraHints: List<String> = emptyList(),
+): ComponentStyleSpec {
+    val scheme = MaterialTheme.colorScheme
+    val hints = buildList {
+        add("shadowElevation — тень под компонентом")
+        add("tonalElevation — primary-tint overlay поверх surface (без тени, если shadow=0)")
+        addAll(extraHints)
+    }
+    return ComponentStyleSpec(
+        componentType = "Elevation",
+        label = label,
+        defaultsSource = defaultsSource,
+        properties = buildList {
+            add(plainProperty("shadowElevation", "${shadowElevation.value} dp"))
+            add(plainProperty("tonalElevation", "${tonalElevation.value} dp"))
+            add(plainProperty("shape", "MaterialTheme.shapes.$shapeLabel"))
+            add(colorProperty("base color (surface)", scheme.surface))
+            add(
+                ComponentStyleProperty(
+                    "Notes",
+                    hints.joinToString("\n") { "• $it" },
+                ),
+            )
+        },
+    )
+}
+
+@Composable
+fun extractCardElevationSpec(
+    label: String,
+    variant: CardColorVariant,
+    defaultElevation: Dp,
+    shapeLabel: String = "medium",
+): ComponentStyleSpec {
+    val defaultsSource = when (variant) {
+        CardColorVariant.Filled -> "CardDefaults.cardElevation() — Level 0 at rest"
+        CardColorVariant.Elevated -> "CardDefaults.elevatedCardElevation() — Level 1 at rest"
+        CardColorVariant.Outlined -> "CardDefaults.outlinedCardElevation() — Level 0, border from outlineVariant"
+    }
+    val shape = with(ShapeTokenCatalog) { MaterialTheme.shapes.shapeForLabel(shapeLabel) }
+    val variantHint = when (variant) {
+        CardColorVariant.Filled -> "FilledCard — surfaceContainerHighest, без тени в rest"
+        CardColorVariant.Elevated -> "ElevatedCard — surfaceContainerLow + shadow + tonal tint"
+        CardColorVariant.Outlined -> "OutlinedCard — surface + outlineVariant border"
+    }
+    return ComponentStyleSpec(
+        componentType = "Card elevation",
+        label = label,
+        defaultsSource = defaultsSource,
+        properties = listOf(
+            plainProperty("defaultElevation", "${defaultElevation.value} dp"),
+            plainProperty("shape", "MaterialTheme.shapes.$shapeLabel"),
+            plainProperty("shape geometry", describeShapeGeometry(shape)),
+            plainProperty("variant", variantHint),
+        ),
+    )
+}
+
 @Composable
 fun extractNavigationBarSpec(
     label: String = "NavigationBar",
@@ -531,6 +1176,47 @@ fun extractNavigationBarSpec(
         ),
     )
 }
+
+@Composable
+fun extractInteractionStateSpec(
+    component: String,
+    stateLabel: String,
+    behaviorNotes: List<String>,
+    codeSnippet: String,
+    extraProperties: List<ComponentStyleProperty> = emptyList(),
+): ComponentStyleSpec = ComponentStyleSpec(
+    componentType = "Interaction state",
+    label = "$component · $stateLabel",
+    defaultsSource = "Material3 — enabled / disabled / error / selected semantics",
+    properties = buildList {
+        add(plainProperty("component", component))
+        add(plainProperty("state", stateLabel))
+        if (behaviorNotes.isNotEmpty()) {
+            add(
+                ComponentStyleProperty(
+                    "behavior",
+                    behaviorNotes.joinToString("\n") { "• $it" },
+                ),
+            )
+        }
+        addAll(extraProperties)
+    },
+    codeSnippet = codeSnippet,
+)
+
+@Composable
+fun extractThemeLabSpec(
+    label: String,
+    description: String,
+    codeSnippet: String,
+    properties: List<ComponentStyleProperty> = emptyList(),
+): ComponentStyleSpec = ComponentStyleSpec(
+    componentType = "Theme lab",
+    label = label,
+    defaultsSource = description,
+    properties = properties,
+    codeSnippet = codeSnippet,
+)
 
 @Composable
 fun extractCustomLoaderSpec(
@@ -580,6 +1266,8 @@ fun ComponentStyleInspectorDialog(
     if (spec == null) return
     val clipboard = LocalClipboardManager.current
     val copyText = spec.toClipboardText()
+    val codeSnippet = spec.resolvedCodeSnippet()
+    val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -614,6 +1302,28 @@ fun ComponentStyleInspectorDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                    if (codeSnippet.isNotBlank()) {
+                        Text(
+                            "Code example",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.small,
+                            color = scheme.surfaceContainerHigh,
+                        ) {
+                            Text(
+                                codeSnippet,
+                                modifier = Modifier.padding(10.dp),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                ),
+                                color = scheme.onSurface,
+                            )
+                        }
                     }
                 }
             }

@@ -147,73 +147,9 @@ fun ComponentShowcaseScreen(
     val scope = rememberCoroutineScope()
     val snackbarMessage = "Snackbar — theme applied"
 
-    val colorTokens = remember {
-        listOf(
-            ColorToken("primary", Color.Unspecified),
-            ColorToken("onPrimary", Color.Unspecified),
-            ColorToken("primaryContainer", Color.Unspecified),
-            ColorToken("onPrimaryContainer", Color.Unspecified),
-            ColorToken("secondary", Color.Unspecified),
-            ColorToken("onSecondary", Color.Unspecified),
-            ColorToken("secondaryContainer", Color.Unspecified),
-            ColorToken("onSecondaryContainer", Color.Unspecified),
-            ColorToken("tertiary", Color.Unspecified),
-            ColorToken("onTertiary", Color.Unspecified),
-            ColorToken("tertiaryContainer", Color.Unspecified),
-            ColorToken("onTertiaryContainer", Color.Unspecified),
-            ColorToken("error", Color.Unspecified),
-            ColorToken("onError", Color.Unspecified),
-            ColorToken("errorContainer", Color.Unspecified),
-            ColorToken("onErrorContainer", Color.Unspecified),
-            ColorToken("background", Color.Unspecified),
-            ColorToken("onBackground", Color.Unspecified),
-            ColorToken("surface", Color.Unspecified),
-            ColorToken("onSurface", Color.Unspecified),
-            ColorToken("surfaceVariant", Color.Unspecified),
-            ColorToken("onSurfaceVariant", Color.Unspecified),
-            ColorToken("outline", Color.Unspecified),
-            ColorToken("outlineVariant", Color.Unspecified),
-            ColorToken("inverseSurface", Color.Unspecified),
-            ColorToken("inverseOnSurface", Color.Unspecified),
-            ColorToken("inversePrimary", Color.Unspecified),
-        )
-    }
-
-    val resolvedColors = MaterialTheme.colorScheme.let { scheme ->
-        colorTokens.map { token ->
-            token.copy(
-                color = when (token.label) {
-                    "primary" -> scheme.primary
-                    "onPrimary" -> scheme.onPrimary
-                    "primaryContainer" -> scheme.primaryContainer
-                    "onPrimaryContainer" -> scheme.onPrimaryContainer
-                    "secondary" -> scheme.secondary
-                    "onSecondary" -> scheme.onSecondary
-                    "secondaryContainer" -> scheme.secondaryContainer
-                    "onSecondaryContainer" -> scheme.onSecondaryContainer
-                    "tertiary" -> scheme.tertiary
-                    "onTertiary" -> scheme.onTertiary
-                    "tertiaryContainer" -> scheme.tertiaryContainer
-                    "onTertiaryContainer" -> scheme.onTertiaryContainer
-                    "error" -> scheme.error
-                    "onError" -> scheme.onError
-                    "errorContainer" -> scheme.errorContainer
-                    "onErrorContainer" -> scheme.onErrorContainer
-                    "background" -> scheme.background
-                    "onBackground" -> scheme.onBackground
-                    "surface" -> scheme.surface
-                    "onSurface" -> scheme.onSurface
-                    "surfaceVariant" -> scheme.surfaceVariant
-                    "onSurfaceVariant" -> scheme.onSurfaceVariant
-                    "outline" -> scheme.outline
-                    "outlineVariant" -> scheme.outlineVariant
-                    "inverseSurface" -> scheme.inverseSurface
-                    "inverseOnSurface" -> scheme.inverseOnSurface
-                    "inversePrimary" -> scheme.inversePrimary
-                    else -> scheme.surface
-                },
-            )
-        }
+    val scheme = MaterialTheme.colorScheme
+    val resolvedColors = ColorSchemeTokenCatalog.allLabels.map { label ->
+        ColorToken(label, scheme.colorForTokenLabel(label))
     }
 
     LazyColumn(
@@ -230,7 +166,13 @@ fun ComponentShowcaseScreen(
         }
 
         item {
-            ShowcaseSection("ColorScheme tokens") {
+            ShowcaseSection("ColorScheme tokens (${resolvedColors.size})") {
+                Text(
+                    "Tap a swatch — hex + where Material3 uses this token (component · color role).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -243,33 +185,6 @@ fun ComponentShowcaseScreen(
                             ColorSwatch(label = token.label, color = token.color)
                         }
                     }
-                }
-            }
-        }
-
-        item {
-            ShowcaseSection("Typography") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    InspectableComponent(
-                        spec = { extractTypographySpec("displayLarge", MaterialTheme.typography.displayLarge) },
-                        onInspect = onInspect,
-                    ) { Text("displayLarge", style = MaterialTheme.typography.displayLarge) }
-                    InspectableComponent(
-                        spec = { extractTypographySpec("headlineMedium", MaterialTheme.typography.headlineMedium) },
-                        onInspect = onInspect,
-                    ) { Text("headlineMedium", style = MaterialTheme.typography.headlineMedium) }
-                    InspectableComponent(
-                        spec = { extractTypographySpec("titleLarge", MaterialTheme.typography.titleLarge) },
-                        onInspect = onInspect,
-                    ) { Text("titleLarge", style = MaterialTheme.typography.titleLarge) }
-                    InspectableComponent(
-                        spec = { extractTypographySpec("bodyLarge", MaterialTheme.typography.bodyLarge) },
-                        onInspect = onInspect,
-                    ) { Text("bodyLarge", style = MaterialTheme.typography.bodyLarge) }
-                    InspectableComponent(
-                        spec = { extractTypographySpec("labelMedium", MaterialTheme.typography.labelMedium) },
-                        onInspect = onInspect,
-                    ) { Text("labelMedium", style = MaterialTheme.typography.labelMedium) }
                 }
             }
         }
