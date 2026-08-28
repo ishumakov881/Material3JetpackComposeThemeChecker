@@ -115,6 +115,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private data class ColorToken(val label: String, val color: Color)
 
@@ -236,7 +237,7 @@ fun ComponentShowcaseScreen(
                 ) {
                     resolvedColors.forEach { token ->
                         InspectableComponent(
-                            spec = { extractColorSchemeTokenSpec(token.label, token.color) },
+                            spec = { extractColorSchemeTokenSpec(token.label) },
                             onInspect = onInspect,
                         ) {
                             ColorSwatch(label = token.label, color = token.color)
@@ -533,7 +534,7 @@ fun ComponentShowcaseScreen(
                         }
                     }
                     InspectableComponent(
-                        spec = { extractCardColorsSpec("Elevated Card", elevatedCardColors, "CardDefaults.elevatedCardColors()") },
+                        spec = { extractCardColorsSpec("Elevated Card", elevatedCardColors, "CardDefaults.elevatedCardColors()", CardColorVariant.Elevated) },
                         onInspect = onInspect,
                     ) {
                         ElevatedCard(colors = elevatedCardColors) {
@@ -544,7 +545,7 @@ fun ComponentShowcaseScreen(
                         }
                     }
                     InspectableComponent(
-                        spec = { extractCardColorsSpec("Outlined Card", outlinedCardColors, "CardDefaults.outlinedCardColors()") },
+                        spec = { extractCardColorsSpec("Outlined Card", outlinedCardColors, "CardDefaults.outlinedCardColors()", CardColorVariant.Outlined) },
                         onInspect = onInspect,
                     ) {
                         OutlinedCard(colors = outlinedCardColors) {
@@ -665,7 +666,7 @@ fun ComponentShowcaseScreen(
                 val scheme = MaterialTheme.colorScheme
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ProgressSubsectionLabel("Slider")
-                    Text("Continuous: ${"%.0f".format(sliderValue * 100)}%")
+                    Text("Continuous: ${(sliderValue * 100).roundToInt()}%")
                     InspectableComponent(
                         spec = { extractSliderDefaultsSpec("Slider") },
                         onInspect = onInspect,
@@ -673,7 +674,7 @@ fun ComponentShowcaseScreen(
                     ) {
                         Slider(value = sliderValue, onValueChange = { sliderValue = it })
                     }
-                    Text("With steps (10): ${"%.0f".format(sliderStepsValue * 100)}%")
+                    Text("With steps (10): ${(sliderStepsValue * 100).roundToInt()}%")
                     InspectableComponent(
                         spec = { extractSliderDefaultsSpec("Slider (steps)") },
                         onInspect = onInspect,
@@ -686,7 +687,7 @@ fun ComponentShowcaseScreen(
                             valueRange = 0f..1f,
                         )
                     }
-                    Text("Range: ${"%.0f".format(rangeValues.start * 100)}–${"%.0f".format(rangeValues.endInclusive * 100)}%")
+                    Text("Range: ${(rangeValues.start * 100).roundToInt()}–${(rangeValues.endInclusive * 100).roundToInt()}%")
                     InspectableComponent(
                         spec = { extractSliderDefaultsSpec("RangeSlider") },
                         onInspect = onInspect,

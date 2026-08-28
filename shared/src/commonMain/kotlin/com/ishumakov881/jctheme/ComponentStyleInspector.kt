@@ -30,6 +30,10 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.isUnspecified
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -68,11 +72,16 @@ fun ComponentStyleSpec.toClipboardText(): String = buildString {
 }.trimEnd()
 
 fun formatColorHex(color: Color): String {
-    val argb = color.value.toULong() and 0xFFFFFFFFu
+    if (color.isUnspecified) return "Unspecified"
+    val argb = color.toArgb().toUInt() and 0xFFFFFFFFu
     return "#${argb.toString(16).padStart(8, '0').uppercase()}"
 }
 
+private fun colorsEqual(a: Color, b: Color): Boolean =
+    a.isSpecified && b.isSpecified && a.toArgb() == b.toArgb()
+
 fun ColorScheme.tokenNameFor(color: Color): String? {
+    if (color.isUnspecified) return null
     val pairs = listOf(
         "primary" to primary,
         "onPrimary" to onPrimary,
@@ -108,19 +117,88 @@ fun ColorScheme.tokenNameFor(color: Color): String? {
         "inversePrimary" to inversePrimary,
         "scrim" to scrim,
     )
-    return pairs.firstOrNull { (_, tokenColor) -> tokenColor.value == color.value }?.first
+    return pairs.firstOrNull { (_, tokenColor) -> colorsEqual(tokenColor, color) }?.first
+}
+
+fun ColorScheme.colorForTokenLabel(label: String): Color = when (label) {
+    "primary" -> primary
+    "onPrimary" -> onPrimary
+    "primaryContainer" -> primaryContainer
+    "onPrimaryContainer" -> onPrimaryContainer
+    "secondary" -> secondary
+    "onSecondary" -> onSecondary
+    "secondaryContainer" -> secondaryContainer
+    "onSecondaryContainer" -> onSecondaryContainer
+    "tertiary" -> tertiary
+    "onTertiary" -> onTertiary
+    "tertiaryContainer" -> tertiaryContainer
+    "onTertiaryContainer" -> onTertiaryContainer
+    "error" -> error
+    "onError" -> onError
+    "errorContainer" -> errorContainer
+    "onErrorContainer" -> onErrorContainer
+    "background" -> background
+    "onBackground" -> onBackground
+    "surface" -> surface
+    "onSurface" -> onSurface
+    "surfaceVariant" -> surfaceVariant
+    "onSurfaceVariant" -> onSurfaceVariant
+    "surfaceContainer" -> surfaceContainer
+    "surfaceContainerHigh" -> surfaceContainerHigh
+    "surfaceContainerHighest" -> surfaceContainerHighest
+    "surfaceContainerLow" -> surfaceContainerLow
+    "surfaceContainerLowest" -> surfaceContainerLowest
+    "outline" -> outline
+    "outlineVariant" -> outlineVariant
+    "inverseSurface" -> inverseSurface
+    "inverseOnSurface" -> inverseOnSurface
+    "inversePrimary" -> inversePrimary
+    "scrim" -> scrim
+    else -> surface
 }
 
 @Composable
-private fun colorProperty(name: String, color: Color): ComponentStyleProperty {
+private fun colorProperty(
+    name: String,
+    color: Color,
+    inheritedFromTheme: Boolean = false,
+): ComponentStyleProperty {
     val scheme = MaterialTheme.colorScheme
     val token = scheme.tokenNameFor(color)
-    val value = if (token != null) {
+    val colorPart = if (token != null) {
         "$token (${formatColorHex(color)})"
     } else {
         formatColorHex(color)
     }
+    val value = if (inheritedFromTheme) {
+        "$colorPart ← theme default"
+    } else {
+        colorPart
+    }
     return ComponentStyleProperty(name, value)
+}
+
+private fun Color.resolveWithFallback(fallback: Color): Color = takeOrElse { fallback }
+
+@Composable
+private fun CardColors.resolveForInspector(variant: CardColorVariant): CardColors {
+    val baseline = when (variant) {
+        CardColorVariant.Filled -> CardDefaults.cardColors()
+        CardColorVariant.Elevated -> CardDefaults.elevatedCardColors()
+        CardColorVariant.Outlined -> CardDefaults.outlinedCardColors()
+    }
+    return CardColors(
+        containerColor = containerColor.resolveWithFallback(baseline.containerColor),
+        contentColor = contentColor.resolveWithFallback(baseline.contentColor),
+        disabledContainerColor = disabledContainerColor.resolveWithFallback(baseline.disabledContainerColor),
+        disabledContentColor = disabledContentColor.resolveWithFallback(baseline.disabledContentColor),
+    )
+}
+
+enum class CardColorVariant {
+    Filled,
+    Elevated,
+    Outlined,
 }
 
 @Composable
@@ -132,17 +210,37 @@ fun extractCardColorsSpec(
     label: String,
     colors: CardColors,
     defaultsSource: String = "CardDefaults.cardColors()",
-): ComponentStyleSpec = ComponentStyleSpec(
-    componentType = "Card",
-    label = label,
-    defaultsSource = defaultsSource,
-    properties = listOf(
-        colorProperty("containerColor", colors.containerColor),
-        colorProperty("contentColor", colors.contentColor),
-        colorProperty("disabledContainerColor", colors.disabledContainerColor),
-        colorProperty("disabledContentColor", colors.disabledContentColor),
-    ),
-)
+    variant: CardColorVariant = CardColorVariant.Filled,
+): ComponentStyleSpec {
+    val resolved = colors.resolveForInspector(variant)
+    return ComponentStyleSpec(
+        componentType = "Card",
+        label = label,
+        defaultsSource = "$defaultsSource · Color.Unspecified = resolved from theme",
+        properties = listOf(
+            colorProperty(
+                "containerColor",
+                resolved.containerColor,
+                inheritedFromTheme = colors.containerColor.isUnspecified,
+            ),
+            colorProperty(
+                "contentColor",
+                resolved.contentColor,
+                inheritedFromTheme = colors.contentColor.isUnspecified,
+            ),
+            colorProperty(
+                "disabledContainerColor",
+                resolved.disabledContainerColor,
+                inheritedFromTheme = colors.disabledContainerColor.isUnspecified,
+            ),
+            colorProperty(
+                "disabledContentColor",
+                resolved.disabledContentColor,
+                inheritedFromTheme = colors.disabledContentColor.isUnspecified,
+            ),
+        ),
+    )
+}
 
 @Composable
 fun extractSurfaceSpec(
@@ -385,14 +483,23 @@ fun extractCircularProgressSpec(
 )
 
 @Composable
-fun extractColorSchemeTokenSpec(label: String, color: Color): ComponentStyleSpec = ComponentStyleSpec(
-    componentType = "ColorScheme",
-    label = label,
-    defaultsSource = "MaterialTheme.colorScheme.$label",
-    properties = listOf(
-        colorProperty("color", color),
-    ),
-)
+fun extractColorSchemeTokenSpec(label: String): ComponentStyleSpec {
+    val scheme = MaterialTheme.colorScheme
+    val color = scheme.colorForTokenLabel(label)
+    val value = if (color.isUnspecified) {
+        "$label = Unspecified (not set in ColorScheme)"
+    } else {
+        "$label (${formatColorHex(color)})"
+    }
+    return ComponentStyleSpec(
+        componentType = "ColorScheme",
+        label = label,
+        defaultsSource = "MaterialTheme.colorScheme.$label",
+        properties = listOf(
+            ComponentStyleProperty("color", value),
+        ),
+    )
+}
 
 @Composable
 fun extractTypographySpec(label: String, style: TextStyle): ComponentStyleSpec = ComponentStyleSpec(
@@ -461,7 +568,7 @@ fun InspectableComponent(
             } else {
                 Modifier.clickable { onInspect(resolvedSpec) }
             }
-        ).align(Alignment.TopEnd), text="[Clickable]", color = Color.Red )
+        ).align(Alignment.TopEnd), text="[*]", color = Color.Red )
     }
 }
 
