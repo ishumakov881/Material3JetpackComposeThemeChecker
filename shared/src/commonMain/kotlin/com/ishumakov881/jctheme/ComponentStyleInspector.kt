@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -42,6 +43,8 @@ import androidx.compose.material3.RadioButtonColors
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 
 data class ComponentStyleProperty(
     val name: String,
@@ -54,6 +57,15 @@ data class ComponentStyleSpec(
     val properties: List<ComponentStyleProperty>,
     val defaultsSource: String? = null,
 )
+
+fun ComponentStyleSpec.toClipboardText(): String = buildString {
+    appendLine("$componentType — $label")
+    defaultsSource?.let { appendLine("Defaults: $it") }
+    appendLine()
+    properties.forEach { property ->
+        appendLine("${property.name} = ${property.value}")
+    }
+}.trimEnd()
 
 fun formatColorHex(color: Color): String {
     val argb = color.value.toULong() and 0xFFFFFFFFu
@@ -459,6 +471,8 @@ fun ComponentStyleInspectorDialog(
     onDismiss: () -> Unit,
 ) {
     if (spec == null) return
+    val clipboard = LocalClipboardManager.current
+    val copyText = spec.toClipboardText()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -468,26 +482,42 @@ fun ComponentStyleInspectorDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            SelectionContainer {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "Select text or tap Copy",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    spec.defaultsSource?.let { source ->
+                        Text(
+                            "Defaults: $source",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    spec.properties.forEach { property ->
+                        Text(
+                            "${property.name} = ${property.value}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(copyText))
+                },
             ) {
-                spec.defaultsSource?.let { source ->
-                    Text(
-                        "Defaults: $source",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                spec.properties.forEach { property ->
-                    Text(
-                        "${property.name} = ${property.value}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                Text("Copy")
             }
         },
         confirmButton = {
